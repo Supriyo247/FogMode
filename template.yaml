@@ -1,0 +1,45 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: Fog Mode - winter train connection risk checker (Winter Hacks)
+# Deploy: sam build && sam deploy --guided   (AWS SAM CLI, open source)
+Globals:
+  Function:
+    Timeout: 10
+    MemorySize: 256
+Resources:
+  TripsTable:
+    Type: AWS::Serverless::SimpleTable
+    Properties:
+      PrimaryKey: {Name: trip_id, Type: String}
+  AlertTopic:
+    Type: AWS::SNS::Topic
+  CheckFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: backend/
+      Handler: app.lambda_handler
+      Runtime: python3.12
+      Environment:
+        Variables:
+          TRIPS_TABLE: !Ref TripsTable
+          ALERT_TOPIC: !Ref AlertTopic
+      Policies:
+        - DynamoDBCrudPolicy: {TableName: !Ref TripsTable}
+        - SNSPublishMessagePolicy: {TopicName: !GetAtt AlertTopic.TopicName}
+      Events:
+        Home:
+          Type: HttpApi
+          Properties: {Path: /, Method: GET}
+        CheckApi:
+          Type: HttpApi
+          Properties: {Path: /simulate, Method: POST}
+        Recheck:
+          Type: Schedule
+          Properties: {Schedule: rate(15 minutes)}
+Outputs:
+  ApiUrl:
+    Value: !Sub "https://${ServerlessHttpApi}.execute-api.${AWS::Region}.amazonaws.com/simulate"
+  Website:
+    Value: !Sub "https://${ServerlessHttpApi}.execute-api.${AWS::Region}.amazonaws.com/"
+  DemoTopic:
+    Value: !Ref AlertTopic

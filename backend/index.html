@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fog Mode — Probabilistic connection risk for winter trains</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:Inter,system-ui,Arial,sans-serif;background:#060a13;color:#eef2ff}
+.wrap{max-width:1160px;margin:auto;padding:30px 18px 56px}
+.badge{display:inline-block;border:1px solid #2b4a7a;color:#9fc2ff;border-radius:999px;padding:6px 12px;font-size:13px}
+h1{font-size:56px;line-height:1;margin:16px 0 10px}h1 span{color:#6ea8ff}
+.sub{color:#aab8d4;font-size:18px;max-width:780px;line-height:1.55}.sub b{color:#eef2ff}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:26px}@media(max-width:860px){.grid{grid-template-columns:1fr}h1{font-size:40px}}
+.card{background:#0c1424;border:1px solid #1e2d4d;border-radius:18px;padding:22px}
+label{display:block;font-size:13px;color:#9fb0cf;margin:14px 0 6px}
+input,select{width:100%;padding:12px;border-radius:10px;border:1px solid #2a3d63;background:#08101f;color:#fff;font-size:16px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+button{cursor:pointer;border:0;border-radius:12px;padding:14px 16px;font-weight:700;font-size:16px}
+.primary{background:#2f6fed;color:#fff;width:100%;margin-top:18px}.ghost{background:#16233d;color:#cfe0ff;width:100%;margin-top:10px}
+.prob{font-size:76px;font-weight:800;line-height:1}.verdict{font-size:26px;font-weight:800;margin-top:6px}
+.safe{color:#43d68a}.tight{color:#ffd166}.risky{color:#ff9f43}.missed{color:#ff6b6b}
+.muted{color:#aab8d4;line-height:1.55}.small{font-size:13px;color:#8fa3c4;line-height:1.5}
+.bar{height:14px;background:#16233d;border-radius:999px;overflow:hidden;margin:16px 0}.bar i{display:block;height:100%;background:linear-gradient(90deg,#ff6b6b,#ffd166,#43d68a);transition:width .5s}
+.hist{display:flex;align-items:flex-end;gap:3px;height:110px;margin-top:14px;border-bottom:1px solid #2a3d63}
+.hist i{flex:1;background:#2f6fed;border-radius:4px 4px 0 0;min-height:2px}.hist i.neg{background:#ff6b6b}
+.pill{display:inline-block;background:#16233d;border-radius:999px;padding:7px 11px;margin:4px 4px 0 0;font-size:13px}
+table{width:100%;border-collapse:collapse;margin-top:12px;font-size:14px}td,th{padding:9px 8px;border-bottom:1px solid #1e2d4d;text-align:left}th{color:#9fb0cf}
+textarea{width:100%;min-height:84px;background:#08101f;color:#dbe7ff;border:1px solid #2a3d63;border-radius:10px;padding:12px}
+.arch{font-family:ui-monospace,monospace;background:#08101f;border:1px solid #22365c;border-radius:12px;padding:14px;white-space:pre-wrap;line-height:1.65;color:#bcd2ff;font-size:14px}
+.kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:14px}.kpi{background:#08101f;border:1px solid #22365c;border-radius:12px;padding:12px}.kpi b{font-size:22px;display:block}.kpi span{font-size:12px;color:#8fa3c4}
+:root{color-scheme:dark}
+body{background:radial-gradient(ellipse at 75% 0,#162c48,transparent 55%),#060d18}
+.wrap{max-width:1080px}.card,.row>*,.kpi{min-width:0;overflow-wrap:anywhere}
+h2,h3{margin:0 0 12px}.sub{margin:0}.prob{font-variant-numeric:tabular-nums;letter-spacing:-4px}
+#route{display:flex;align-items:center;gap:10px;margin:24px 0;color:#b6d5ff;font-weight:600}
+#route i{height:2px;background:#426793;flex:1}#route span{max-width:28%;overflow-wrap:anywhere}
+#route span:before{content:'◉ ';color:#6caeff}
+#result{border-top:3px solid #74b3ff}.track{background:#192c45;height:8px;border-radius:6px;overflow:hidden;margin:7px 0 15px}
+.track div{background:#77baff;height:100%}.line{display:flex;justify-content:space-between;gap:8px}
+.box{background:#112541;border-radius:12px;padding:14px;margin:16px 0;line-height:1.55}
+button:disabled{opacity:.55}summary{cursor:pointer}textarea{font:inherit}
+@media(max-width:540px){.wrap{padding:16px 10px}.card{padding:16px}.row{grid-template-columns:1fr}.kpi{padding:7px}.kpi b{font-size:17px}.prob{font-size:60px}}
+</style></head><body><main class="wrap">
+<div class="line"><span class="badge">WINTER HACKS  /  RAIL</span><span class="badge" id="mode">Connecting…</span></div>
+<h1>Fog Mode<span>.</span></h1>
+<p class="sub">Will you catch your next train? Compare your connection with a backup across 20,000 simulated journeys.</p>
+<div id="route"><span></span><i></i><span></span><i></i><span></span></div>
+<div class="grid"><form class="card" id="trip"><h2>Your connection</h2>
+<div class="row"><div><label>From</label><input id="from" value="Ludhiana"></div><div><label>Change at</label><input id="change" value="New Delhi"></div></div>
+<div class="row"><div><label>Final destination</label><input id="to" value="Patna"></div><div><label>Fog right now</label><select id="fog">
+<option value="clear">Clear</option><option value="light">Light fog</option>
+<option value="dense" selected>Dense fog</option><option value="severe">Severe fog</option></select></div></div>
+<div class="row"><div><label>Train 1 scheduled arrival</label><input id="arr" type="time" value="21:10"></div>
+<div><label>Latest delay update (min)</label><input id="delay" type="number" min="0" max="1440" value="55"></div></div>
+<div class="row"><div><label>Train 2 departure</label><input id="dep" type="time" value="23:05"></div>
+<div><label>Next train (backup)</label><input id="next" type="time" value="06:15"></div></div>
+<div class="row"><div><label>Platform change</label><select id="platform"><option value="8">Same platform · 8 min</option><option value="15" selected>Different platform · 15 min</option><option value="25">Different area · 25 min</option></select></div>
+<div><label>Travelling with</label><select id="extra"><option value="0">Just me, light bag</option><option value="10" selected>Heavy luggage · +10</option><option value="18">Parents / grandparents · +18</option></select></div></div>
+<button class="primary">Compare departures</button>
+<button type="button" class="ghost" id="demo">Try a delay of 85 minutes</button>
+<p class="small">Enter times in local station time. Earlier departures roll over to tomorrow. Times and fog are manual inputs. Check availability with the railway.</p>
+</form>
+<section class="card" id="result" aria-live="polite">
+<div id="notice">Running simulation…</div>
+<div id="output" hidden>
+<h2>Chance of making the connection</h2>
+<div class="prob" id="prob"></div><div class="verdict" id="verdict"></div>
+<div id="advice" class="box"></div>
+<h3>What if the delay grows?</h3><div id="bars"></div>
+<h3>Minutes left after the transfer</h3>
+<div class="kpis" id="stats"></div>
+<p class="small">Negative minutes mean you miss the train. Estimates use illustrative assumptions, without historical calibration.</p>
+<button class="ghost" id="record">Record this as a fresh update</button>
+<p class="small" id="state">A changed risk level needs two fresh reports to trigger an alert.</p>
+<details><summary>Share with family</summary><textarea readonly id="msg"></textarea></details>
+</div></section></div>
+<section class="card" style="margin-top:18px"><h2>Behind the estimate</h2>
+<p class="muted">The Python handler samples extra fog delay and walking time together. It tests both departures against the same 20,000 outcomes. The station names are labels only. The backup uses the same walking time.</p>
+<details id="proof"><summary>Inspect AWS processing and model inputs</summary>
+<p id="trace" class="muted"></p><pre class="arch" id="data"></pre></details></section>
+</main><script>
+const $=id=>document.getElementById(id), v=id=>$(id).value, pct=p=>(100*p).toFixed(1)+'%';
+document.querySelectorAll('label').forEach(l=>{l.htmlFor=l.nextElementSibling.id;l.nextElementSibling.required=true});
+let seq=0,tripKey='',tripId;
+function dirty(){
+ seq++;$('output').hidden=true;$('notice').textContent='Compare departures to refresh the estimate.';$('data').textContent='';$('trace').textContent='';
+}
+$('trip').oninput=dirty;
+$('trip').onsubmit=e=>{e.preventDefault();run(false);if(innerWidth<861)$('result').scrollIntoView()};
+$('demo').onclick=()=>{$('delay').value=85;$('trip').requestSubmit()};
+$('record').onclick=()=>run(true);
+async function run(save){
+ const n=++seq;
+ const body={arrival:v('arr'),departure:v('dep'),backup:v('next'),delay:+v('delay'),platform:+v('platform'),extra:+v('extra'),fog:v('fog')};
+ const route=['from','change','to'].map(v);
+ document.querySelectorAll('#route span').forEach((s,i)=>s.textContent=route[i]);
+ const key=JSON.stringify([...route,body.arrival,body.departure]);
+ if(key!==tripKey){tripKey=key;tripId=crypto.randomUUID().replaceAll('-','')}
+ if(save)Object.assign(body,{trip_id:tripId,observed:Math.floor(Date.now()/1000)});
+ $('notice').textContent='Checking…';$('record').disabled=true;
+ try{
+ const response=await fetch('/simulate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+ const r=await response.json();if(n!==seq)return;
+ if(!response.ok)throw Error(r.error||'Please retry.');
+ $('notice').textContent='';$('output').hidden=false;
+ $('mode').textContent=r.backend;
+ const p=r.p_make_connection;
+ $('prob').textContent=pct(p);
+ $('verdict').textContent={SAFE:'Good margin',TIGHT:'Tight connection',RISKY:'At risk',PLAN_B:'Check your backup'}[r.verdict];
+ $('verdict').className='verdict '+({SAFE:'safe',TIGHT:'tight',RISKY:'risky',PLAN_B:'missed'}[r.verdict]);
+ const gap=r.backup_gap;
+ $('advice').textContent=(p<.7?'Check seats before changing plans. ':'Keep your backup handy. ')+body.backup+(body.backup<body.departure?' (+1 day)':'')+' leaves '+Math.floor(gap/60)+'h '+gap%60+'m later. Estimated chance of catching it is '+pct(r.backup_probability)+'.';
+ $('bars').innerHTML=[p,r.sensitivity.delay_plus_15,r.sensitivity.delay_plus_30].map((x,i)=>'<div class="line"><span>'+(body.delay+i*15)+' min late</span><b>'+pct(x)+'</b></div><div class="track"><div style="width:'+pct(x)+'"></div></div>').join('');
+ $('stats').innerHTML=['p10','p50','p90'].map((k,i)=>'<div class="kpi"><b>'+r.slack_minutes[k]+' min</b><span>'+['10th percentile','Median','90th percentile'][i]+'</span></div>').join('');
+ $('msg').value='Changing at '+route[1]+' for '+route[2]+'. Running '+body.delay+' min late. '+$('verdict').textContent+'. Backup at '+body.backup+'.';
+ $('state').textContent=!save?'Only record new observations. Two reports must agree on a change.':r.alert?'Alert triggered · '+r.confirmed:r.pending?'Change pending · waiting for another report.':r.confirmed?'Recorded · '+r.confirmed:'Storage unavailable. Run with the demo dependencies.';
+ $('trace').textContent=r.backend+' · '+r.instrumentation+' · '+r.storage;
+ $('data').textContent=JSON.stringify({request:{...body,trip_id:undefined},result:r},null,2);
+ }catch(e){if(n===seq)$('notice').textContent=e.message}
+ finally{if(n===seq)$('record').disabled=false}
+}
+run(false);
+</script></body></html>

@@ -1,0 +1,4 @@
+-r backend/requirements.txt
+moto[dynamodb,sns]==5.2.7
+pytest>=8,<10
+boto3==1.45.5
