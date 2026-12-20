@@ -2,15 +2,24 @@ AWSTemplateFormatVersion: '2010-09-09'
 Transform: AWS::Serverless-2016-10-31
 Description: Fog Mode - winter train connection risk checker (Winter Hacks)
 # Deploy: sam build && sam deploy --guided   (AWS SAM CLI, open source)
+# Remove: sam delete
 Globals:
   Function:
     Timeout: 10
     MemorySize: 256
 Resources:
+  FogApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      # Demo API is public: cap request rate so it cannot run up a bill.
+      DefaultRouteSettings:
+        ThrottlingBurstLimit: 20
+        ThrottlingRateLimit: 10
   TripsTable:
     Type: AWS::Serverless::SimpleTable
     Properties:
       PrimaryKey: {Name: trip_id, Type: String}
+      SSESpecification: {SSEEnabled: true}
   AlertTopic:
     Type: AWS::SNS::Topic
   CheckFunction:
@@ -29,17 +38,17 @@ Resources:
       Events:
         Home:
           Type: HttpApi
-          Properties: {Path: /, Method: GET}
+          Properties: {ApiId: !Ref FogApi, Path: /, Method: GET}
         CheckApi:
           Type: HttpApi
-          Properties: {Path: /simulate, Method: POST}
+          Properties: {ApiId: !Ref FogApi, Path: /simulate, Method: POST}
         Recheck:
           Type: Schedule
           Properties: {Schedule: rate(15 minutes)}
 Outputs:
   ApiUrl:
-    Value: !Sub "https://${ServerlessHttpApi}.execute-api.${AWS::Region}.amazonaws.com/simulate"
+    Value: !Sub "https://${FogApi}.execute-api.${AWS::Region}.amazonaws.com/simulate"
   Website:
-    Value: !Sub "https://${ServerlessHttpApi}.execute-api.${AWS::Region}.amazonaws.com/"
+    Value: !Sub "https://${FogApi}.execute-api.${AWS::Region}.amazonaws.com/"
   DemoTopic:
     Value: !Ref AlertTopic

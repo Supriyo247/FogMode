@@ -14,7 +14,16 @@ POST /simulate {"arrival":"21:10","departure":"23:05","delay":55,
                 "fog":"dense","platform":15,"extra":10,"backup":"06:15"}
 """
 
-import json, os, random
+import json
+import os
+import random
+import re
+import time
+import uuid
+from decimal import Decimal
+from pathlib import Path
+
+import boto3
 from aws_lambda_powertools import Logger
 
 logger = Logger(service="fog-mode")
@@ -102,18 +111,11 @@ def alert_decision(confirmed_band, pending_band, new_band):
 
 def _dynamo_safe(value):
     """DynamoDB rejects float; convert recursively to Decimal."""
-    from decimal import Decimal
-
     if isinstance(value, float):
         return Decimal(str(value))
     if isinstance(value, dict):
         return {k: _dynamo_safe(v) for k, v in value.items()}
     return value
-
-
-import re
-import time
-from pathlib import Path
 
 
 def reply(data, status=200):
@@ -165,8 +167,6 @@ def lambda_handler(event, context=None):
         )
     table = None
     if os.getenv("TRIPS_TABLE"):
-        import boto3
-
         table = boto3.resource("dynamodb").Table(os.environ["TRIPS_TABLE"])
     now = int(time.time())
     if event.get("source") == "aws.events":
@@ -205,8 +205,6 @@ def lambda_handler(event, context=None):
         else "Local Python",
     )
     if trip and table is not None:
-        import uuid
-
         key = {"trip_id": trip}
         prev = table.get_item(Key=key, ConsistentRead=True).get("Item", {})
         state = prev if now - prev.get("updated", 0) < 86400 else {}
@@ -246,10 +244,14 @@ def lambda_handler(event, context=None):
             )
         result.update(alert=alert, pending=pending, confirmed=confirmed)
         if alert and os.getenv("ALERT_TOPIC"):
-            boto3.client("sns").publish(
-                TopicArn=os.environ["ALERT_TOPIC"],
-                Message=f"Fog Mode demo {trip[:6]} changed to {confirmed}",
-            )
+            try:
+                boto3.client("sns").publish(
+                    TopicArn=os.environ["ALERT_TOPIC"],
+                    Message=f"Fog Mode demo {trip[:6]} changed to {confirmed}",
+                )
+            except Exception:  # state is saved; never turn a publish failure into a 500
+                logger.exception("SNS publish failed")
+                result["alert_delivered"] = False
     result.update(
         instrumentation="AWS Lambda Powertools · structured logs",
         storage=os.getenv(
